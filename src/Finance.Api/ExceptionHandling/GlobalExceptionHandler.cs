@@ -16,7 +16,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             DomainValidationException => (StatusCodes.Status400BadRequest, "Nieprawidlowe dane"),
             NotFoundException => (StatusCodes.Status404NotFound, "Nie znaleziono zasobu"),
             ConflictException => (StatusCodes.Status409Conflict, "Konflikt danych"),
-            ExternalServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Usluga zewnetrzna jest niedostepna0"),
+            ExternalServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Usluga zewnetrzna jest niedostepna"),
             _ => (StatusCodes.Status500InternalServerError, "wewnatrzny blad serwera")
         };
 
