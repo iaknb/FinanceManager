@@ -25,6 +25,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             NotFoundException => (StatusCodes.Status404NotFound, "Nie znaleziono zasobu"),
             ConflictException => (StatusCodes.Status409Conflict, "Konflikt danych"),
             ExternalServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Usluga zewnetrzna jest niedostepna"),
+            BadHttpRequestException badRequest => (badRequest.StatusCode, "blad zadania HTTP"),
             _ => (StatusCodes.Status500InternalServerError, "wewnatrzny blad serwera")
         };
 
@@ -40,7 +41,25 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 httpContext.TraceIdentifier);
         }
 
-        var detail = statusCode == StatusCodes.Status500InternalServerError ? "Nie udalo sie przetworzyc zadania" : exception.Message;
+        var detail = exception switch
+        {
+            DomainValidationException validationException =>
+                validationException.Message,
+
+            NotFoundException =>
+                "Nie znaleziono żądanego zasobu.",
+
+            ConflictException =>
+                "Operacja jest niezgodna z aktualnym stanem danych.",
+
+            ExternalServiceUnavailableException =>
+                "Usługa zewnętrzna jest niedostępna. Spróbuj ponownie później.",
+
+            BadHttpRequestException =>
+                "Nie można przetworzyć przesłanego żądania HTTP.",
+
+            _ => "Nie udało się przetworzyć żądania."
+        };
 
         await Results.Problem(
             statusCode: statusCode,
