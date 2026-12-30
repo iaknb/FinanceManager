@@ -6,6 +6,14 @@ namespace Finance.Api.ExceptionHandling;
 
 public sealed class GlobalExceptionHandler : IExceptionHandler
 {
+    private readonly ILogger<GlobalExceptionHandler> _logger;
+
+    public GlobalExceptionHandler(
+        ILogger<GlobalExceptionHandler> logger)
+    {
+        _logger = logger;
+    }
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
@@ -19,6 +27,18 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             ExternalServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Usluga zewnetrzna jest niedostepna"),
             _ => (StatusCodes.Status500InternalServerError, "wewnatrzny blad serwera")
         };
+
+        if (statusCode == StatusCodes.Status500InternalServerError)
+        {
+            _logger.LogError(
+                "Unexpected error. ExceptionType: {ExceptionType}, TraceId: {TraceId}", exception.GetType().Name,
+                httpContext.TraceIdentifier);
+        } else if (exception is ExternalServiceUnavailableException)
+        {
+            _logger.LogWarning(
+                "External service is unvailable. TraceId: {TraceId}",
+                httpContext.TraceIdentifier);
+        }
 
         var detail = statusCode == StatusCodes.Status500InternalServerError ? "Nie udalo sie przetworzyc zadania" : exception.Message;
 
