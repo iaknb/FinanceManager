@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Elementy rozwiązania/">
+    <File Path="README.md" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Finance.Api/Finance.Api.csproj" />
     <Project Path="src/Finance.Application/Finance.Application.csproj" />
