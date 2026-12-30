@@ -1,4 +1,5 @@
 using Finance.Domain;
+using Finance.Domain.Exceptions;
 
 namespace Finance.Tests.Domain;
 
@@ -44,6 +45,6 @@ public class MonthPeriodTests
     {
         var period = new MonthPeriod(new DateOnly(2027, 1, 1));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => period.DueDate(day));
+        Assert.Throws<DomainValidationException>(() => period.DueDate(day));
     }
 }
