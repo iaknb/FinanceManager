@@ -82,4 +82,40 @@ public sealed class BudgetService
             budget.PeriodStart,
             budget.LimitPlnGrosz / 100m);
     }
+    private async Task<Budget> FindRequiredBudgetAsync(
+        Guid id,
+        CancellationToken ct)
+    {
+        var budget = await _budgetRepository.FindByIdAsync(id, ct);
+        if (budget is null)
+        {
+            throw new NotFoundException("Nie znaleziono budżetu o podanym identyfikatorze.");
+        }
+        return budget;
+    }
+    public async Task<BudgetResponse> GetAsync(
+        Guid id,
+        CancellationToken ct)
+    {
+        var budget = await FindRequiredBudgetAsync(id, ct);
+        return ToResponse(budget);
+    }
+    public async Task<BudgetResponse> UpdateAsync(
+        Guid id,
+        UpdateBudgetRequest request,
+        CancellationToken ct)
+    {
+        var budget = await FindRequiredBudgetAsync(id, ct);
+        budget.ChangeLimit(ConvertLimitToGrosz(request.LimitPln));
+        await _budgetRepository.UpdateAsync(budget, ct);
+        return ToResponse(budget);
+    }
+    public async Task DeleteAsync(
+        Guid id,
+        CancellationToken ct)
+    {
+        var budget = await FindRequiredBudgetAsync(id, ct);
+
+        await _budgetRepository.DeleteAsync(budget, ct);
+    }
 }

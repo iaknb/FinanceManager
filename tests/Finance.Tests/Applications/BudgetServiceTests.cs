@@ -1,6 +1,7 @@
 ﻿using Finance.Application.Budgets;
 using Finance.Application.Contracts;
 using Finance.Application.Exceptions;
+using Finance.Domain.Budgets;
 using Finance.Domain.Exceptions;
 using Finance.Tests.Doubles;
 
@@ -184,5 +185,107 @@ public class BudgetServiceTests
             CancellationToken.None);
 
         Assert.Equal(3, _repository.Budgets.Count);
+    }
+    private Budget SeedBudget(long limitPlnGrosz = 60000)
+    {
+        var budget = new Budget(
+            CreateCategory(),
+            new DateOnly(2027, 1, 1),
+            limitPlnGrosz);
+
+        _repository.Budgets.Add(budget.Id, budget);
+
+        return budget;
+    }
+    [Fact]
+    public async Task GetAsyncReturnsExistingBudget()
+    {
+        var budget = SeedBudget();
+
+        var response = await _service.GetAsync(
+            budget.Id, CancellationToken.None);
+
+        Assert.Equal(budget.Id, response.Id);
+        Assert.Equal(budget.CategoryId, response.CategoryId);
+        Assert.Equal(budget.PeriodStart, response.PeriodStart);
+        Assert.Equal(600m, response.LimitPln);
+    }
+
+    [Fact]
+    public async Task GetAsyncRejectsMissingBudget()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.GetAsync(
+                Guid.NewGuid(), CancellationToken.None));
+    }
+    [Fact]
+    public async Task UpdateAsyncChangesBudgetLimit()
+    {
+        var budget = SeedBudget();
+
+        var request = new UpdateBudgetRequest(800.50m);
+
+        var response = await _service.UpdateAsync(
+            budget.Id, request, CancellationToken.None);
+
+        Assert.Equal(budget.Id, response.Id);
+        Assert.Equal(800.50m, response.LimitPln);
+        Assert.Equal(80050L, budget.LimitPlnGrosz);
+        Assert.Equal(1, _repository.UpdateCallCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidLimits))]
+    public async Task UpdateAsyncRejectsInvalidLimit(decimal limit)
+    {
+        var budget = SeedBudget();
+
+        var request = new UpdateBudgetRequest(limit);
+
+        await Assert.ThrowsAsync<DomainValidationException>(
+            () => _service.UpdateAsync(
+                budget.Id, request, CancellationToken.None));
+
+        Assert.Equal(60000L, budget.LimitPlnGrosz);
+        Assert.Equal(0, _repository.UpdateCallCount);
+    }
+
+    [Fact]
+    public async Task UpdateAsyncRejectsMissingBudget()
+    {
+        var request = new UpdateBudgetRequest(800m);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.UpdateAsync(
+                Guid.NewGuid(), request, CancellationToken.None));
+
+        Assert.Equal(0, _repository.UpdateCallCount);
+    }
+    [Fact]
+    public async Task DeleteAsyncRemovesOnlySelectedBudget()
+    {
+        var firstBudget = SeedBudget();
+        var secondBudget = SeedBudget(30000);
+
+        await _service.DeleteAsync(
+            firstBudget.Id, CancellationToken.None);
+
+        var remainingBudget = Assert.Single(
+            _repository.Budgets.Values);
+
+        Assert.Equal(secondBudget.Id, remainingBudget.Id);
+    }
+
+    [Fact]
+    public async Task DeleteAsyncRejectsMissingBudget()
+    {
+        var budget = SeedBudget();
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.DeleteAsync(
+                Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Single(_repository.Budgets);
+        Assert.True(_repository.Budgets.ContainsKey(budget.Id));
     }
 }
