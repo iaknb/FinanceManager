@@ -36,7 +36,3 @@ app.MapGet("/health", (TimeProvider clock) => new ApiStatus("ok", clock.GetUtcNo
 app.Run();
 
 internal record ApiStatus(string Status, DateTimeOffset UtcNow);
-
-public partial class Program
-{
-}
