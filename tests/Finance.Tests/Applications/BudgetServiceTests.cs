@@ -288,4 +288,129 @@ public class BudgetServiceTests
         Assert.Single(_repository.Budgets);
         Assert.True(_repository.Budgets.ContainsKey(budget.Id));
     }
+    [Fact]
+    public async Task ReadMonthlyAsyncGroupsExpensesByCategory()
+    {
+        var foodBudget = SeedBudget(100000L);
+        var transportBudget = SeedBudget(60000L);
+
+        _financeReader.Entries.AddRange(
+        [
+            new EntryRow(new DateOnly(2027, 1, 5),
+            foodBudget.CategoryId, "Food", EntryKind.Expense, 50000L),
+
+        new EntryRow(new DateOnly(2027, 1, 10),
+            foodBudget.CategoryId, "Food", EntryKind.Expense, 35000L),
+
+        new EntryRow(new DateOnly(2027, 1, 15),
+            transportBudget.CategoryId, "Transport", EntryKind.Expense, 15000L)
+        ]);
+
+        var result = await _service.ReadMonthlyAsync(
+            new DateOnly(2027, 1, 1),
+            CancellationToken.None);
+
+        Assert.Equal(2, result.Count);
+
+        var food = Assert.Single(
+            result, item => item.Id == foodBudget.Id);
+
+        var transport = Assert.Single(
+            result, item => item.Id == transportBudget.Id);
+
+        Assert.Equal(850m, food.SpentPln);
+        Assert.Equal(150m, food.RemainingPln);
+        Assert.Equal(85m, food.UsagePercent);
+        Assert.Equal(BudgetUsageStatus.Warning, food.Status);
+
+        Assert.Equal(150m, transport.SpentPln);
+        Assert.Equal(450m, transport.RemainingPln);
+        Assert.Equal(25m, transport.UsagePercent);
+        Assert.Equal(BudgetUsageStatus.WithinLimit, transport.Status);
+    }
+
+    [Fact]
+    public async Task ReadMonthlyAsyncIncludesOnlySelectedMonth()
+    {
+        var budget = SeedBudget(100000L);
+
+        _financeReader.Entries.AddRange(
+        [
+            new EntryRow(new DateOnly(2026, 12, 31),
+            budget.CategoryId, "Food", EntryKind.Expense, 10000L),
+
+        new EntryRow(new DateOnly(2027, 1, 1),
+            budget.CategoryId, "Food", EntryKind.Expense, 20000L),
+
+        new EntryRow(new DateOnly(2027, 1, 31),
+            budget.CategoryId, "Food", EntryKind.Expense, 30000L),
+
+        new EntryRow(new DateOnly(2027, 2, 1),
+            budget.CategoryId, "Food", EntryKind.Expense, 40000L)
+        ]);
+
+        var result = await _service.ReadMonthlyAsync(
+            new DateOnly(2027, 1, 15),
+            CancellationToken.None);
+
+        var usage = Assert.Single(result);
+
+        Assert.Equal(new DateOnly(2027, 1, 1), usage.PeriodStart);
+        Assert.Equal(500m, usage.SpentPln);
+    }
+
+    [Fact]
+    public async Task ReadMonthlyAsyncIgnoresIncome()
+    {
+        var budget = SeedBudget(100000L);
+
+        _financeReader.Entries.AddRange(
+        [
+            new EntryRow(new DateOnly(2027, 1, 5),
+            budget.CategoryId, "Food", EntryKind.Expense, 30000L),
+
+        new EntryRow(new DateOnly(2027, 1, 10),
+            budget.CategoryId, "Food", EntryKind.Income, 50000L)
+        ]);
+
+        var result = await _service.ReadMonthlyAsync(
+            new DateOnly(2027, 1, 1),
+            CancellationToken.None);
+
+        var usage = Assert.Single(result);
+
+        Assert.Equal(300m, usage.SpentPln);
+        Assert.Equal(30m, usage.UsagePercent);
+    }
+
+    [Fact]
+    public async Task ReadMonthlyAsyncReturnsZeroForBudgetWithoutExpenses()
+    {
+        var budget = SeedBudget(100000L);
+
+        var result = await _service.ReadMonthlyAsync(
+            new DateOnly(2027, 1, 1),
+            CancellationToken.None);
+
+        var usage = Assert.Single(result);
+
+        Assert.Equal(budget.Id, usage.Id);
+        Assert.Equal(0m, usage.SpentPln);
+        Assert.Equal(1000m, usage.RemainingPln);
+        Assert.Equal(0m, usage.ExceededPln);
+        Assert.Equal(0m, usage.UsagePercent);
+        Assert.Equal(BudgetUsageStatus.WithinLimit, usage.Status);
+    }
+
+    [Fact]
+    public async Task ReadMonthlyAsyncReturnsEmptyListWhenNoBudgetsExist()
+    {
+        SeedBudget(100000L);
+
+        var result = await _service.ReadMonthlyAsync(
+            new DateOnly(2027, 2, 1),
+            CancellationToken.None);
+
+        Assert.Empty(result);
+    }
 }

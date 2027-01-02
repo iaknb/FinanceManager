@@ -1,4 +1,6 @@
-﻿namespace Finance.Application.Budgets;
+﻿using Finance.Domain.Budgets;
+
+namespace Finance.Application.Budgets;
 
 public sealed record CreateBudgetRequest(
     Guid CategoryId,
@@ -14,3 +16,13 @@ public sealed record BudgetResponse(
     DateOnly PeriodStart,
     decimal LimitPln);
 
+public sealed record BudgetUsageResponse(
+    Guid Id,
+    Guid CategoryId,
+    DateOnly PeriodStart,
+    decimal LimitPln,
+    decimal SpentPln,
+    decimal RemainingPln,
+    decimal ExceededPln,
+    decimal UsagePercent,
+    BudgetUsageStatus Status);

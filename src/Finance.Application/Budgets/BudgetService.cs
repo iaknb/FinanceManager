@@ -1,5 +1,6 @@
 ﻿using Finance.Application.Contracts;
 using Finance.Application.Exceptions;
+using Finance.Domain;
 using Finance.Domain.Budgets;
 using Finance.Domain.Exceptions;
 
@@ -117,5 +118,46 @@ public sealed class BudgetService
         var budget = await FindRequiredBudgetAsync(id, ct);
 
         await _budgetRepository.DeleteAsync(budget, ct);
+    }
+    public async Task<IReadOnlyList<BudgetUsageResponse>> ReadMonthlyAsync(
+    DateOnly month,
+    CancellationToken ct)
+    {
+        ValidateMonth(month);
+        var period = new MonthPeriod(month);
+        var budgets = await _budgetRepository.ReadByPeriodAsync(period.Start, ct);
+
+        if (budgets.Count == 0)
+        {
+            return Array.Empty<BudgetUsageResponse>();
+        }
+
+        var entries = await _financeReader.ReadAsync(
+            period.Start,
+            period.EndExclusive,
+            ct);
+
+        var spentByCategory = entries
+            .Where(entry => entry.Kind == EntryKind.Expense)
+            .GroupBy(entry => entry.CategoryId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Sum(entry => (decimal)entry.AmountPlnGrosz));
+
+        return budgets.Select(budget =>
+        {
+            var spent = spentByCategory.GetValueOrDefault(budget.CategoryId);
+            var usage = budget.CalculateUsage(spent);
+            return new BudgetUsageResponse(
+                budget.Id,
+                budget.CategoryId,
+                budget.PeriodStart,
+                budget.LimitPlnGrosz / 100m,
+                usage.SpentPlnGrosz / 100m,
+                usage.RemainingPlnGrosz / 100m,
+                usage.ExceededPlnGrosz / 100m,
+                usage.UsagePercent,
+                usage.Status);
+        }).ToList();
     }
 }
